@@ -1,0 +1,19 @@
+# ── Python ────────────────────────────────────────────────────
+ML/venv/
+ML/__pycache__/
+ML/*.pyc
+ML/model_artifacts/
+ML/.env
+
+# ── Node.js ───────────────────────────────────────────────────
+backend/node_modules/
+backend/.env
+
+# ── React ─────────────────────────────────────────────────────
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+
+# ── OS ────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db

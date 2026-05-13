@@ -1,0 +1,350 @@
+# WattNage Bill Prediction — Complete Run Guide
+# ═══════════════════════════════════════════════════════════════
+# Read this from top to bottom. Do every step in order.
+# Each step shows the EXACT command to type — copy and paste them.
+# ═══════════════════════════════════════════════════════════════
+
+─────────────────────────────────────────────────────────────────
+WHAT YOU WILL RUN (3 separate processes, 3 terminal windows)
+─────────────────────────────────────────────────────────────────
+
+  Terminal A  →  Python ML service   (port 8001)
+  Terminal B  →  Node.js backend     (port 5000)
+  Terminal C  →  React frontend      (port 5173)
+
+The browser talks to Node.js only.
+Node.js talks to Python only.
+Python talks to MongoDB only.
+The browser NEVER touches Python directly.
+
+─────────────────────────────────────────────────────────────────
+YOUR FOLDER STRUCTURE AFTER UNZIPPING
+─────────────────────────────────────────────────────────────────
+
+  WattNage_BillPrediction/
+  ├── ML/
+  │   ├── BillPrediction.py       ← ML pipeline
+  │   ├── main.py                 ← FastAPI server
+  │   ├── config.py               ← reads .env for Python
+  │   ├── logger.py               ← structured logging
+  │   ├── requirements.txt        ← Python packages list
+  │   └── .env                    ← Python secrets (DO NOT COMMIT)
+  │
+  ├── backend/
+  │   ├── controller/
+  │   │   └── billController.js
+  │   ├── routes/
+  │   │   └── billRoutes.js
+  │   ├── utils/
+  │   │   └── billMlClient.js
+  │   ├── middleware/
+  │   │   └── rateLimiter.additions.js  ← merge into your rateLimiter.js
+  │   ├── HOW_TO_REGISTER_ROUTES.js     ← shows what to add to app.js
+  │   └── .env                          ← Node.js secrets (DO NOT COMMIT)
+  │
+  └── frontend/
+      ├── src/
+      │   ├── pages/
+      │   │   └── BillPrediction.jsx    ← enhanced component
+      │   └── hooks/
+      │       └── useBillPrediction.js
+      └── .env                          ← React secrets (DO NOT COMMIT)
+
+
+─────────────────────────────────────────────────────────────────
+STEP 1 — CHECK WHAT YOU ALREADY HAVE INSTALLED
+─────────────────────────────────────────────────────────────────
+
+Open a terminal and run these one by one:
+
+  python3 --version
+  → Should print: Python 3.11.x or 3.12.x
+  → If it says "command not found": install from https://python.org/downloads
+
+  node --version
+  → Should print: v18.x.x or v20.x.x
+  → If it says "command not found": install from https://nodejs.org
+
+  npm --version
+  → Should print: 9.x.x or 10.x.x
+  → Comes with Node.js automatically
+
+You do NOT need to install MongoDB — your project uses the remote
+database at db.wattnage.com which is already configured in the .env files.
+
+
+─────────────────────────────────────────────────────────────────
+STEP 2 — COPY FILES INTO YOUR EXISTING PROJECT
+─────────────────────────────────────────────────────────────────
+
+This zip adds NEW files to your existing project. Here is exactly
+where each file goes:
+
+  FROM THIS ZIP                              → WHERE TO PUT IT IN YOUR PROJECT
+  ─────────────────────────────────────────────────────────────────────────────
+  ML/BillPrediction.py                       → your-project/ML/BillPrediction.py
+  ML/main.py                                 → your-project/ML/main.py
+  ML/config.py                               → your-project/ML/config.py        ← NEW
+  ML/logger.py                               → your-project/ML/logger.py        ← NEW
+  ML/requirements.txt                        → your-project/ML/requirements.txt ← NEW
+  ML/.env                                    → your-project/ML/.env             ← NEW
+
+  backend/controller/billController.js       → your-project/backend/controller/billController.js
+  backend/routes/billRoutes.js               → your-project/backend/routes/billRoutes.js
+  backend/utils/billMlClient.js              → your-project/backend/utils/billMlClient.js
+  backend/middleware/rateLimiter.additions.js → READ THIS FILE, add its contents
+                                                to your existing rateLimiter.js
+  backend/HOW_TO_REGISTER_ROUTES.js          → READ THIS FILE, add 2 lines to your app.js
+  backend/.env                               → MERGE into your existing backend .env
+
+  frontend/src/pages/BillPrediction.jsx      → your-project/frontend/src/pages/BillPrediction.jsx
+  frontend/src/hooks/useBillPrediction.js    → your-project/frontend/src/hooks/useBillPrediction.js
+  frontend/.env                              → your VITE_API_BASE_URL is already set
+
+
+─────────────────────────────────────────────────────────────────
+STEP 3 — SET UP THE PYTHON ML SERVICE
+─────────────────────────────────────────────────────────────────
+
+Open Terminal A. Type these commands one by one.
+Wait for each one to finish before typing the next.
+
+  # 1. Go into the ML folder
+  cd path/to/your-project/ML
+
+  # 2. Create a Python virtual environment
+  #    (this is an isolated space for Python packages — does not affect your system)
+  python3 -m venv venv
+
+  # 3. Activate the virtual environment
+  #    On Mac / Linux:
+  source venv/bin/activate
+  #    On Windows (Command Prompt):
+  venv\Scripts\activate
+  #    On Windows (PowerShell):
+  venv\Scripts\Activate.ps1
+
+  # After activation you will see (venv) at the start of your prompt.
+  # Example:  (venv) user@machine ML %
+
+  # 4. Install all Python packages
+  pip install -r requirements.txt
+  # This downloads and installs ~15 packages. Takes 2-5 minutes.
+  # You will see a lot of output — that is normal. Wait for it to finish.
+
+  # 5. Verify the .env file is in the right place
+  ls -la .env
+  # Should show the .env file. If not, copy it from the zip.
+
+  # 6. Start the Python ML server
+  uvicorn main:app --host 127.0.0.1 --port 8001
+
+  # You should see output like:
+  #   INFO:     Started server process [12345]
+  #   INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
+  #
+  # KEEP THIS TERMINAL OPEN. Do not close it.
+
+  # 7. Test it works (open a NEW terminal tab, not this one):
+  curl http://127.0.0.1:8001/health
+  # Should print:  {"status":"ok"}
+  # If it prints anything else, check Step 3 troubleshooting below.
+
+
+─────────────────────────────────────────────────────────────────
+STEP 4 — SET UP THE NODE.JS BACKEND
+─────────────────────────────────────────────────────────────────
+
+Open Terminal B (a new terminal window). Keep Terminal A running.
+
+  # 1. Go into your backend folder
+  cd path/to/your-project/backend
+
+  # 2. Install Node.js dependencies
+  npm install
+  # If express-rate-limit is not already installed:
+  npm install express-rate-limit
+
+  # 3. Open your backend .env file and make sure these 3 lines exist:
+  #    (They are already in the .env file provided in this zip)
+  #
+  #    BILL_ML_API_URL=http://127.0.0.1:8001
+  #    BILL_ML_API_KEY=102f4724108f06894751bd064720680515f314be8388968e61dca935fdcdbeb1
+  #    BILL_ML_INTERNAL_SECRET=b7d1276e1c99d3f0837d1e0db6d49557bb8b7164a2721ef5ac21b4a8c3c93ca6
+
+  # 4. Open your app.js (or server.js or index.js — whichever is your main file)
+  #    Add these TWO lines (see HOW_TO_REGISTER_ROUTES.js for exact placement):
+
+  #    import billRoutes from './routes/billRoutes.js';   ← add at top with other imports
+  #    app.use('/api/bill', billRoutes);                  ← add with other app.use() calls
+
+  # 5. Open backend/middleware/rateLimiter.js
+  #    ADD the billLimiter and pipelineLimiter exports from rateLimiter.additions.js
+  #    (copy and paste those two export const blocks into your rateLimiter.js)
+
+  # 6. Start the backend
+  npm run dev
+  # or if you use node directly:
+  node server.js
+
+  # You should see:
+  #   Server running on port 5000
+  #
+  # KEEP THIS TERMINAL OPEN. Do not close it.
+
+
+─────────────────────────────────────────────────────────────────
+STEP 5 — SET UP THE REACT FRONTEND
+─────────────────────────────────────────────────────────────────
+
+Open Terminal C (a third terminal window).
+
+  # 1. Go into your frontend folder
+  cd path/to/your-project/frontend
+
+  # 2. Install frontend dependencies
+  npm install
+
+  # 3. Install the two new packages needed by BillPrediction.jsx
+  npm install recharts lucide-react
+
+  # 4. Make sure your frontend .env file has:
+  #    VITE_API_BASE_URL=http://localhost:5000
+  #    (This file is provided in the zip)
+
+  # 5. Make sure your src/services/api.js uses VITE_API_BASE_URL.
+  #    It should look something like this:
+
+  #    import axios from 'axios';
+  #    const api = axios.create({
+  #      baseURL: import.meta.env.VITE_API_BASE_URL + '/api',
+  #    });
+  #    export default api;
+
+  # 6. Make sure BillPrediction page is registered in your router.
+  #    In your router file (App.jsx or router.jsx), add:
+  #    import BillPrediction from './pages/BillPrediction';
+  #    <Route path="/bill-prediction" element={<BillPrediction />} />
+  #    (wrap it inside your PrivateRoute / protected route wrapper)
+
+  # 7. Start the frontend
+  npm run dev
+
+  # You should see:
+  #   VITE v5.x.x  ready in xxx ms
+  #   ➜  Local:   http://localhost:5173/
+  #
+  # Open http://localhost:5173 in your browser.
+  # KEEP THIS TERMINAL OPEN.
+
+
+─────────────────────────────────────────────────────────────────
+STEP 6 — TEST THE COMPLETE FLOW
+─────────────────────────────────────────────────────────────────
+
+At this point you should have:
+  Terminal A: Python running on port 8001   ✓
+  Terminal B: Node.js running on port 5000  ✓
+  Terminal C: React running on port 5173    ✓
+
+Now test:
+
+  1. Open http://localhost:5173 in your browser
+  2. Log in with a user account
+  3. That user's MongoDB document (in the 'users' collection) MUST have:
+       { "deviceId": "some-device-id", "lastBilledDate": "2025-04-01T00:00:00Z" }
+     If these fields are missing, the pipeline will fail with "no device linked".
+     A staff member must set these through the staff panel first.
+  4. Navigate to /bill-prediction
+  5. Click the "Run Bill Prediction" button
+  6. Watch the progress tracker (6 steps animate)
+  7. After 1-3 minutes the dashboard appears with:
+       - Bill gauge (arc showing tier position)
+       - 4 KPI cards with animated counters
+       - Area chart with actual + forecast + confidence band
+       - Dual-axis toggle to show cumulative bill (Rs) overlay
+       - 30-row sortable table
+       - Bill summary with CEB tariff breakdown
+
+
+─────────────────────────────────────────────────────────────────
+STEP 7 — PRODUCTION DEPLOYMENT (when you are ready)
+─────────────────────────────────────────────────────────────────
+
+Change these values when deploying to a real server:
+
+  In ML/.env:
+    ENVIRONMENT=production
+    ENABLE_DOCS=false
+    ALLOWED_ORIGINS=https://yourdomain.com
+
+  In backend/.env:
+    NODE_ENV=production
+    FRONTEND_URL=https://yourdomain.com
+    GOOGLE_CALLBACK_URL=https://yourdomain.com/api/auth/google/callback
+
+  In frontend/.env:
+    VITE_API_BASE_URL=https://yourdomain.com
+
+  Run Python as a background service:
+    uvicorn main:app --host 127.0.0.1 --port 8001 --workers 2
+
+  Run Node.js with PM2:
+    npm install -g pm2
+    pm2 start server.js --name wattnage-backend
+    pm2 save
+
+  Build React for production:
+    npm run build
+    # Serve the dist/ folder from Nginx
+
+
+─────────────────────────────────────────────────────────────────
+TROUBLESHOOTING
+─────────────────────────────────────────────────────────────────
+
+PROBLEM: Python says "ModuleNotFoundError: No module named 'config'"
+FIX:     Make sure config.py and logger.py are in the same ML/ folder
+         as main.py and BillPrediction.py
+
+PROBLEM: Python says "KeyError: 'MONGO_URI'" or "KeyError: 'API_KEY'"
+FIX:     The .env file is missing or in the wrong folder.
+         It must be at  ML/.env  (same folder as main.py)
+
+PROBLEM: curl http://127.0.0.1:8001/health returns "Connection refused"
+FIX:     The Python server is not running. Go to Terminal A and
+         make sure uvicorn is running and shows no errors.
+
+PROBLEM: Node.js says "Cannot find module '../middleware/rateLimiter.js'"
+FIX:     Add billLimiter and pipelineLimiter to your existing
+         rateLimiter.js file (copy from rateLimiter.additions.js)
+
+PROBLEM: Node.js says "billRoutes is not a function" or route 404
+FIX:     You did not add  app.use('/api/bill', billRoutes)  to app.js
+
+PROBLEM: Frontend shows "No IoT device linked" even though device exists
+FIX:     The logged-in user's MongoDB document is missing deviceId or
+         lastBilledDate. Open MongoDB Compass and check the 'users'
+         collection. Add:
+           db.users.updateOne(
+             { email: "user@example.com" },
+             { $set: { deviceId: "your-device-id", lastBilledDate: new Date("2025-04-01") } }
+           )
+
+PROBLEM: Pipeline stays "running" and never finishes
+FIX:     Check Terminal A (Python) for error logs.
+         Also check that the 'test' readings collection has data
+         for the device's lastBilledDate + 14 days minimum.
+
+PROBLEM: "Invalid API key" or 401/403 errors from Python
+FIX:     BILL_ML_API_KEY in backend/.env MUST exactly equal
+         API_KEY in ML/.env  — character for character, no spaces.
+         Same for BILL_ML_INTERNAL_SECRET vs INTERNAL_SECRET.
+
+PROBLEM: recharts or lucide-react not found
+FIX:     cd frontend && npm install recharts lucide-react
+
+PROBLEM: Windows: "venv\Scripts\activate" is blocked by PowerShell
+FIX:     Run this first:
+         Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+         Then try activating again.
